@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Delivery Journey Tracker</title>
+  <style>
+    :root {
+      --bg-body: #0f172a;
+      --bg-card: #1e293b;
+      --bg-inner: #0f172a;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --text-sub: #cbd5e1;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --red: #ef4444;
+      --border: #334155;
+      --shadow: rgba(0, 0, 0, 0.35);
+    }
+
+    [data-theme="light"] {
+      --bg-body: #f1f5f9;
+      --bg-card: #ffffff;
+      --bg-inner: #f8fafc;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --text-sub: #334155;
+      --accent: #0284c7;
+      --green: #16a34a;
+      --red: #dc2626;
+      --border: #cbd5e1;
+      --shadow: rgba(0, 0, 0, 0.08);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      background: var(--bg-body);
+      color: var(--text-main);
+      padding: 16px;
+      max-width: 480px;
+      margin: 0 auto;
+      transition: background 0.25s, color 0.25s;
+    }
+
+    /* Header & Theme Toggle */
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .header h1 { font-size: 1.2rem; color: var(--accent); }
+    .theme-btn {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 4px 12px var(--shadow);
+      border: 1px solid var(--border);
+    }
+
+    .live-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; text-align: center; }
+    .stat-box { background: var(--bg-inner); padding: 12px; border-radius: 10px; border: 1px solid var(--border); }
+    .stat-label { font-size: 0.78rem; color: var(--text-muted); margin-bottom: 4px; }
+    .stat-value { font-size: 1.35rem; font-weight: 700; color: var(--green); }
+    .stat-sub { font-size: 0.82rem; color: var(--text-sub); text-align: center; margin-bottom: 12px; }
+
+    .btn { width: 100%; padding: 15px; border: none; border-radius: 12px; font-size: 1.05rem; font-weight: 700; cursor: pointer; transition: 0.2s; }
+    .btn-start { background: var(--green); color: #ffffff; }
+    .btn-finish { background: var(--red); color: #ffffff; display: none; }
+    .status-msg { text-align: center; font-size: 0.8rem; color: var(--accent); margin-top: 10px; min-height: 18px; }
+
+    .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
+    .tab-btn {
+      background: var(--bg-inner);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      padding: 8px 4px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active { background: var(--accent); color: #ffffff; border-color: var(--accent); }
+
+    .summary-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; text-align: center; }
+    .sum-item { background: var(--bg-inner); padding: 10px 6px; border-radius: 8px; border: 1px solid var(--border); }
+    .sum-num { font-size: 1.1rem; font-weight: 700; color: var(--accent); }
+    .sum-lbl { font-size: 0.72rem; color: var(--text-muted); margin-top: 2px; }
+
+    .history-title { font-size: 0.95rem; font-weight: 600; margin-bottom: 10px; color: var(--text-main); }
+    .trip-item {
+      background: var(--bg-inner);
+      padding: 12px;
+      border-radius: 10px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+    }
+    .trip-info { font-size: 0.82rem; line-height: 1.5; color: var(--text-sub); }
+    .trip-km { font-size: 1.1rem; font-weight: 700; color: var(--green); text-align: right; }
+    .del-btn { background: none; border: none; color: var(--red); font-size: 0.75rem; cursor: pointer; margin-top: 4px; display: block; margin-left: auto; font-weight: 600; }
+    .empty-msg { text-align: center; font-size: 0.85rem; color: var(--text-muted); padding: 14px 0; }
+
+    footer {
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      padding: 10px 0 20px;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <h1>Journey Tracker</h1>
+    <button class="theme-btn" id="themeToggle" onclick="toggleTheme()">Light Mode</button>
+  </div>
+
+  <!-- Live Tracking Card -->
+  <div class="card">
+    <div class="live-stats">
+      <div class="stat-box">
+        <div class="stat-label">Total Distance</div>
+        <div class="stat-value" id="liveKm">0.00 km</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Duration</div>
+        <div class="stat-value" id="liveTime">00:00:00</div>
+      </div>
+    </div>
+    <div class="stat-sub" id="startTimeDisplay">Start Time: --:--</div>
+
+    <button class="btn btn-start" id="startBtn" onclick="startJourney()">Start Your Journey</button>
+    <button class="btn btn-finish" id="finishBtn" onclick="finishJourney()">Finish Your Journey</button>
+    <div class="status-msg" id="statusMsg">Keep GPS enabled and tap Start.</div>
+  </div>
+
+  <!-- Summary Report Card -->
+  <div class="card">
+    <div class="tabs">
+      <button class="tab-btn active" onclick="setFilter('daily', this)">Daily</button>
+      <button class="tab-btn" onclick="setFilter('weekly', this)">Weekly</button>
+      <button class="tab-btn" onclick="setFilter('monthly', this)">Monthly</button>
+      <button class="tab-btn" onclick="setFilter('yearly', this)">Yearly</button>
+    </div>
+
+    <div class="summary-grid">
+      <div class="sum-item">
+        <div class="sum-num" id="sumKm">0.00</div>
+        <div class="sum-lbl">Total KM</div>
+      </div>
+      <div class="sum-item">
+        <div class="sum-num" id="sumTime">0h 0m</div>
+        <div class="sum-lbl">Total Time</div>
+      </div>
+      <div class="sum-item">
+        <div class="sum-num" id="sumTrips">0</div>
+        <div class="sum-lbl">Trips</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- History Card -->
+  <div class="card">
+    <div class="history-title">Trip History</div>
+    <div id="historyList"></div>
+  </div>
+
+  <footer>Developed by Riju De</footer>
+
+  <script>
+    const DB_KEY = "delivery_tracker_trips_v1";
+    const THEME_KEY = "delivery_tracker_theme";
+    let watchId = null;
+    let timerInterval = null;
+    let wakeLock = null;
+
+    let isTracking = false;
+    let startTime = null;
+    let totalKm = 0;
+    let lastPos = null;
+    let currentFilter = "daily";
+
+    // Theme Setup
+    function initTheme() {
+      const savedTheme = localStorage.getItem(THEME_KEY) || "dark";
+      applyTheme(savedTheme);
+    }
+
+    function applyTheme(theme) {
+      if (theme === "light") {
+        document.documentElement.setAttribute("data-theme", "light");
+        document.getElementById("themeToggle").innerText = "Dark Mode";
+      } else {
+        document.documentElement.removeAttribute("data-theme");
+        document.getElementById("themeToggle").innerText = "Light Mode";
+      }
+      localStorage.setItem(THEME_KEY, theme);
+    }
+
+    function toggleTheme() {
+      const current = localStorage.getItem(THEME_KEY) || "dark";
+      applyTheme(current === "dark" ? "light" : "dark");
+    }
+
+    // Haversine Formula (Distance in KM)
+    function calculateDistanceKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+        Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return R * c;
+    }
+
+    async function requestWakeLock() {
+      try {
+        if ("wakeLock" in navigator) {
+          wakeLock = await navigator.wakeLock.request("screen");
+        }
+      } catch (e) {}
+    }
+
+    function releaseWakeLock() {
+      if (wakeLock !== null) {
+        wakeLock.release().catch(() => {});
+        wakeLock = null;
+      }
+    }
+
+    function startJourney() {
+      if (!navigator.geolocation) {
+        document.getElementById("statusMsg").innerText = "GPS is not supported in this browser.";
+        return;
+      }
+
+      isTracking = true;
+      startTime = new Date();
+      totalKm = 0;
+      lastPos = null;
+
+      document.getElementById("startBtn").style.display = "none";
+      document.getElementById("finishBtn").style.display = "block";
+      document.getElementById("liveKm").innerText = "0.00 km";
+      document.getElementById("startTimeDisplay").innerText = "Start Time: " + formatTime(startTime);
+      document.getElementById("statusMsg").innerText = "Connecting to GPS... Tracking started.";
+
+      requestWakeLock();
+
+      timerInterval = setInterval(() => {
+        const diffSec = Math.floor((new Date() - startTime) / 1000);
+        document.getElementById("liveTime").innerText = formatDurationHMS(diffSec);
+      }, 1000);
+
+      watchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          const { latitude, longitude, accuracy } = pos.coords;
+
+          if (accuracy > 50) {
+            document.getElementById("statusMsg").innerText = `Weak GPS signal (${Math.round(accuracy)}m)...`;
+            return;
+          }
+
+          document.getElementById("statusMsg").innerText = `GPS Active (Accuracy: ${Math.round(accuracy)}m)`;
+
+          if (lastPos) {
+            const dist = calculateDistanceKm(lastPos.lat, lastPos.lon, latitude, longitude);
+            if (dist >= 0.01) {
+              totalKm += dist;
+              lastPos = { lat: latitude, lon: longitude };
+              document.getElementById("liveKm").innerText = totalKm.toFixed(2) + " km";
+            }
+          } else {
+            lastPos = { lat: latitude, lon: longitude };
+          }
+        },
+        (err) => {
+          document.getElementById("statusMsg").innerText = "GPS Error: Please allow location permission.";
+        },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
+      );
+    }
+
+    function finishJourney() {
+      if (!isTracking) return;
+      isTracking = false;
+
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+      clearInterval(timerInterval);
+      releaseWakeLock();
+
+      const endTime = new Date();
+      const durationSec = Math.floor((endTime - startTime) / 1000);
+
+      const trip = {
+        id: Date.now(),
+        dateISO: startTime.toISOString(),
+        startTimeStr: formatTime(startTime),
+        endTimeStr: formatTime(endTime),
+        durationSec: durationSec,
+        distanceKm: Number(totalKm.toFixed(2))
+      };
+
+      const trips = getTrips();
+      trips.unshift(trip);
+      localStorage.setItem(DB_KEY, JSON.stringify(trips));
+
+      document.getElementById("startBtn").style.display = "block";
+      document.getElementById("finishBtn").style.display = "none";
+      document.getElementById("statusMsg").innerText = `Saved! Trip Distance: ${trip.distanceKm} km`;
+
+      renderDashboard();
+    }
+
+    function getTrips() {
+      return JSON.parse(localStorage.getItem(DB_KEY) || "[]");
+    }
+
+    function deleteTrip(id) {
+      const trips = getTrips().filter(t => t.id !== id);
+      localStorage.setItem(DB_KEY, JSON.stringify(trips));
+      renderDashboard();
+    }
+
+    function setFilter(filter, btn) {
+      currentFilter = filter;
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      renderDashboard();
+    }
+
+    function filterTrips(trips) {
+      const now = new Date();
+      return trips.filter(t => {
+        const d = new Date(t.dateISO);
+        if (currentFilter === "daily") {
+          return d.toDateString() === now.toDateString();
+        } else if (currentFilter === "weekly") {
+          const diffDays = (now - d) / (1000 * 60 * 60 * 24);
+          return diffDays <= 7;
+        } else if (currentFilter === "monthly") {
+          return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+        } else if (currentFilter === "yearly") {
+          return d.getFullYear() === now.getFullYear();
+        }
+        return true;
+      });
+    }
+
+    function renderDashboard() {
+      const filtered = filterTrips(getTrips());
+      let sumKm = 0;
+      let sumSec = 0;
+
+      filtered.forEach(t => {
+        sumKm += t.distanceKm;
+        sumSec += t.durationSec;
+      });
+
+      document.getElementById("sumKm").innerText = sumKm.toFixed(2);
+      document.getElementById("sumTime").innerText = formatDurationHM(sumSec);
+      document.getElementById("sumTrips").innerText = filtered.length;
+
+      const listEl = document.getElementById("historyList");
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="empty-msg">No trips recorded for this period.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(t => {
+        const dateStr = new Date(t.dateISO).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+        return `
+          <div class="trip-item">
+            <div class="trip-info">
+              <strong>${dateStr}</strong><br/>
+              Time: ${t.startTimeStr} - ${t.endTimeStr}<br/>
+              Duration: ${formatDurationHM(t.durationSec)}
+            </div>
+            <div>
+              <div class="trip-km">${t.distanceKm.toFixed(2)} km</div>
+              <button class="del-btn" onclick="deleteTrip(${t.id})">Delete</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function formatTime(date) {
+      return date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
+    }
+
+    function formatDurationHMS(sec) {
+      const h = String(Math.floor(sec / 3600)).padStart(2, "0");
+      const m = String(Math.floor((sec % 3600) / 60)).padStart(2, "0");
+      const s = String(sec % 60).padStart(2, "0");
+      return `${h}:${m}:${s}`;
+    }
+
+    function formatDurationHM(sec) {
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      return `${h}h ${m}m`;
+    }
+
+    initTheme();
+    renderDashboard();
+  </script>
+</body>
+  </html>
+  
